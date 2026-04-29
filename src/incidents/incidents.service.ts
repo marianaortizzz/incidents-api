@@ -7,6 +7,12 @@ import { generateIncidentEmailTemplate } from './templates/incident.template';
 import { Repository } from 'typeorm';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IncidentCDto } from 'src/core/models/incident.model';
+import { envs } from 'src/config/envs';
+import Redis from 'ioredis';
+import { CacheService } from 'src/cache/cache.service';
+import { Result } from 'pg';
+
+const CACHE_KEY_ALL_INCIDENTS= "incidents:all";
 
 @Injectable()
 export class IncidentsService {
@@ -14,7 +20,8 @@ export class IncidentsService {
     constructor(
         @InjectRepository(Incident)
         private readonly incidentsRepository : Repository<Incident>,
-        private readonly emailService : EmailService
+        private readonly emailService : EmailService,
+        private readonly cacheService : CacheService
     ){}
 
     async findInRadius(lat: number, lon: number, radiusInMeters: number) : Promise<Incident[]>{
@@ -47,6 +54,7 @@ export class IncidentsService {
             }
         });
         const generatedIncident = await this.incidentsRepository.save(newIncident);
+        await this.cacheService.delete(CACHE_KEY_ALL_INCIDENTS)
         const template = generateIncidentEmailTemplate(incident);
 
         const options : EmailOptions = {
@@ -61,8 +69,13 @@ export class IncidentsService {
     async findAll() : Promise<Incident[]>{
         try{
             console.log("[IncidentsService] Fetching all incidents...");
+            const incidentsObject = await this.cacheService.get<Incident[]>(CACHE_KEY_ALL_INCIDENTS)
+            if(incidentsObject && incidentsObject.length >0){
+                return incidentsObject;
+            }
             const result = await this.incidentsRepository.find();
             console.log(`[IncidentsService] Found ${result.length} incidents.`);
+            await this.cacheService.set(CACHE_KEY_ALL_INCIDENTS,result)
             return result;
         }catch(error){
             console.error("[IncidentsService] Error fetching incidents:", error);

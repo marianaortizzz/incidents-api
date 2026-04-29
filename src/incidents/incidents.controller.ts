@@ -1,6 +1,8 @@
 import { Body, Controller, Post, Get,Query, ParseFloatPipe } from '@nestjs/common';
 import { IncidentsService } from './incidents.service';
 import type { IncidentCDto } from 'src/core/models/incident.model';
+import { logger } from 'src/config/logger';
+
 
 @Controller('incidents')
 export class IncidentsController {
@@ -8,9 +10,9 @@ export class IncidentsController {
     constructor(private readonly incidentService:IncidentsService){}
     @Get()
     async findAllIncidents(){
-        console.log("[IncidentsController] Received request to fetch all incidents.");
+        logger.info("[IncidentsController] Received request to fetch all incidents.");
         const result = await this.incidentService.findAll();
-        console.log(`[IncidentsController] Returning ${result.length} incidents.`);
+        logger.info(`[IncidentsController] Returning ${result.length} incidents.`);
         return result;
     }
 
@@ -21,17 +23,17 @@ export class IncidentsController {
         @Query("radiusInMeters", ParseFloatPipe) radiusInMeters: number
     ){
 
-        console.log(`[IncidentsController] Received request to fetch incidents by radius: ${radiusInMeters}.`);
+        logger.info(`[IncidentsController] Received request to fetch incidents by radius: ${radiusInMeters}.`);
         const result = await this.incidentService.findInRadius(lat, lon, radiusInMeters);
-        console.log(`[IncidentsController] Returning ${result.length} incidents.`);
+        logger.info(`[IncidentsController] Returning ${result.length} incidents.`);
         return result;
     }
 
     @Post()
     async createIncident(@Body() incident: IncidentCDto){
-        console.log("[IncidentsController] Received request to create incident.");
+        logger.info("[IncidentsController] Received request to create incident.");
         const result = await this.incidentService.createIncident(incident);
-        console.log("[IncidentsController] Incident created successfully.");
+        logger.info("[IncidentsController] Incident created successfully.");
         return result;
     }
 }
